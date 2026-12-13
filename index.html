@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="三分化">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>三分化</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,"PingFang SC",sans-serif;background:#0d1117;color:#e6edf3;
+  padding:12px 12px calc(24px + env(safe-area-inset-bottom));min-height:100vh;overflow-x:hidden}
+h1{font-size:20px;text-align:center;letter-spacing:2px;margin:6px 0 14px;
+  background:linear-gradient(90deg,#ffd700,#ff6b6b);-webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;font-weight:800}
+.card{background:#161b22;border:1px solid #30363d;border-radius:14px;padding:14px;margin-bottom:12px}
+.day-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.day-btn{min-height:44px;border:none;border-radius:10px;background:#21262d;color:#8b949e;
+  font-size:14px;font-weight:700;transition:.2s}
+.day-btn.on{color:#0d1117}
+.day-btn[data-d="1"].on{background:#58a6ff}
+.day-btn[data-d="2"].on{background:#ff7b9c}
+.day-btn[data-d="3"].on{background:#7ee787}
+.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.stat{background:#21262d;border-radius:10px;padding:10px;text-align:center}
+.stat b{display:block;font-size:18px;color:#ffd700}
+.stat span{font-size:11px;color:#8b949e}
+label{display:block;font-size:12px;color:#8b949e;margin:10px 0 5px}
+select,input,textarea{width:100%;min-height:44px;padding:10px;border-radius:10px;border:1px solid #30363d;
+  background:#0d1117;color:#e6edf3;font-size:16px}
+textarea{min-height:60px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.btn{width:100%;min-height:48px;margin-top:12px;border:none;border-radius:12px;
+  background:linear-gradient(90deg,#ffd700,#ff8c42);color:#0d1117;font-size:16px;font-weight:800}
+.btn.ghost{background:#21262d;color:#8b949e;font-weight:600}
+.hint{font-size:12px;color:#7ee787;margin-top:8px;line-height:1.6;min-height:18px}
+canvas{width:100%;display:block;border-radius:12px}
+.rec{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;
+  background:#21262d;border-radius:10px;padding:10px;margin-bottom:8px}
+.rec small{color:#8b949e;font-size:11px}
+.del{width:40px;height:40px;border:none;border-radius:8px;background:#3d1f24;color:#ff7b9c;font-size:18px}
+.range{display:flex;gap:6px;margin-bottom:10px}
+.range button{flex:1;min-height:36px;border:none;border-radius:8px;background:#21262d;color:#8b949e;font-size:12px}
+.range button.on{background:#30363d;color:#ffd700}
+</style>
+</head>
+<body>
+<h1>三分化训练</h1>
+
+<div class="day-tabs">
+  <button class="day-btn on" data-d="1">DAY1 背</button>
+  <button class="day-btn" data-d="2">DAY2 胸</button>
+  <button class="day-btn" data-d="3">DAY3 腿</button>
+</div>
+
+<div class="card">
+  <div class="stat-grid">
+    <div class="stat"><b id="sDate">--</b><span>今日日期</span></div>
+    <div class="stat"><b id="sCount">0</b><span>记录条数</span></div>
+    <div class="stat"><b id="sDays">0</b><span>训练天数</span></div>
+    <div class="stat"><b id="sVol">0</b><span>总容量(kg)</span></div>
+  </div>
+</div>
+
+<div class="card">
+  <canvas id="cvPart" height="380"></canvas>
+</div>
+<div class="card">
+  <canvas id="cvAbl" height="380"></canvas>
+</div>
+
+<div class="card">
+  <label>训练日期</label>
+  <input type="date" id="inDate">
+  <label>选择动作</label>
+  <select id="inEx"></select>
+  <div class="hint" id="hint"></div>
+  <div class="row">
+    <div><label>组数</label><input type="number" id="inSet" value="3" min="1" inputmode="numeric"></div>
+    <div><label>每组次数</label><input type="number" id="inRep" value="10" min="1" inputmode="numeric"></div>
+    <div><label>负重kg</label><input type="number" id="inW" value="0" min="0" inputmode="decimal"></div>
+  </div>
+  <label>备注</label>
+  <textarea id="inNote" placeholder="选填"></textarea>
+  <button class="btn" id="btnAdd">记录训练</button>
+</div>
+
+<div class="card">
+  <div class="range">
+    <button data-r="20" class="on">近20次</button>
+    <button data-r="100">近100次</button>
+    <button data-r="all">全部</button>
+  </div>
+  <div id="list"></div>
+  <button class="btn ghost" id="btnExp">导出数据</button>
+  <button class="btn ghost" id="btnClr">清空记录</button>
+</div>
+
+<script>
+/* ===== 动作库：严格对齐视频三分化，22个，无多余项目 ===== */
+const EX=[
+ {name:"引体向上",day:1,group:"背部",parts:{back:100},abilities:{muscle:80,strength:60,endurance:40}},
+ {name:"高位下拉",day:1,group:"背部",parts:{back:100},abilities:{muscle:90,strength:50,endurance:30}},
+ {name:"杠铃划船",day:1,group:"背部",parts:{back:100},abilities:{muscle:85,strength:70,endurance:30}},
+ {name:"哑铃划船",day:1,group:"背部",parts:{back:90,arm:20},abilities:{muscle:80,strength:60,endurance:40}},
+ {name:"蝴蝶机反向飞鸟",day:1,group:"肩后束",parts:{shoulder:100},abilities:{muscle:70,endurance:50}},
+ {name:"哑铃弯举",day:1,group:"肱二头",parts:{arm:100},abilities:{muscle:90,endurance:40}},
+ {name:"杠铃弯举",day:1,group:"肱二头",parts:{arm:100},abilities:{muscle:85,strength:60}},
+ {name:"杠铃平板卧推",day:2,group:"胸部",parts:{chest:100,arm:30},abilities:{strength:90,muscle:80}},
+ {name:"哑铃平板卧推",day:2,group:"胸部",parts:{chest:100,arm:20},abilities:{muscle:85,strength:70}},
+ {name:"上斜哑铃卧推",day:2,group:"胸部",parts:{chest:90,shoulder:30},abilities:{muscle:80,strength:60}},
+ {name:"蝴蝶机夹胸",day:2,group:"胸部",parts:{chest:100},abilities:{muscle:75,endurance:50}},
+ {name:"哑铃推举",day:2,group:"肩前中束",parts:{shoulder:100,arm:40},abilities:{strength:80,muscle:70}},
+ {name:"侧平举",day:2,group:"肩中束",parts:{shoulder:100},abilities:{muscle:70,endurance:60}},
+ {name:"绳索下压",day:2,group:"肱三头",parts:{arm:100},abilities:{muscle:80,endurance:50}},
+ {name:"杠铃深蹲",day:3,group:"腿部",parts:{leg:100,core:40},abilities:{strength:100,muscle:80}},
+ {name:"哈克深蹲",day:3,group:"腿部",parts:{leg:100},abilities:{muscle:85,strength:70}},
+ {name:"倒蹬机",day:3,group:"腿部",parts:{leg:90,glute:30},abilities:{muscle:80,strength:60}},
+ {name:"罗马尼亚硬拉",day:3,group:"腘绳/臀",parts:{leg:70,glute:80,back:30},abilities:{strength:90,muscle:70}},
+ {name:"器械腿弯举",day:3,group:"腘绳",parts:{leg:100},abilities:{muscle:75,endurance:40}},
+ {name:"臀冲",day:3,group:"臀肌",parts:{glute:100},abilities:{muscle:80,strength:60}},
+ {name:"平板支撑",day:3,group:"核心",parts:{core:100},abilities:{endurance:80}},
+ {name:"悬垂举腿",day:3,group:"腹肌",parts:{core:100},abilities:{muscle:70,endurance:60}}
+];
+
+const PN={chest:"胸部",back:"背部",shoulder:"肩部",arm:"手臂",leg:"腿臀",core:"核心"};
+const AN={strength:"绝对力量",muscle:"肌肉围度",endurance:"肌耐力",power:"爆发力",flex:"柔韧",cardio:"心肺"};
+const DAYC={1:"#58a6ff",2:"#ff7b9c",3:"#7ee787"};
+
+let day=1, range=20, recs=JSON.parse(localStorage.getItem("sfh_recs")||"[]");
+const $=id=>document.getElementById(id);
+
+/* ===== 日期 ===== */
+const today=()=>new Date().toISOString().slice(0,10);
+$("inDate").value=today();
+
+/* ===== 训练日切换 ===== */
+document.querySelectorAll(".day-btn").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".day-btn").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on"); day=+b.dataset.d; fillEx();
+});
+
+/* ===== 动作下拉 ===== */
+function fillEx(){
+  $("inEx").innerHTML=EX.filter(e=>e.day===day)
+    .map((e,i)=>`<option value="${e.name}">${e.group} · ${e.name}</option>`).join("");
+  showHint();
+}
+function cur(){return EX.find(e=>e.name===$("inEx").value)||EX[0];}
+function showHint(){
+  const e=cur();
+  const p=Object.entries(e.parts).map(([k,v])=>PN[k]+v+"%").join("、");
+  const a=Object.entries(e.abilities).map(([k,v])=>AN[k]+v+"%").join("、");
+  $("hint").innerHTML=`部位：${p}<br>能力：${a}`;
+}
+$("inEx").onchange=showHint;
+
+/* ===== 计算得分 ===== */
+function calc(){
+  const p={},a={};
+  Object.keys(PN).forEach(k=>p[k]=0); Object.keys(AN).forEach(k=>a[k]=0);
+  let list=recs.slice().sort((x,y)=>y.ts-x.ts);
+  if(range!=="all") list=list.slice(0,+range);
+  list.forEach(r=>{
+    const e=EX.find(x=>x.name===r.ex); if(!e)return;
+    const sets=+r.sets||0, reps=+r.reps||0, w=+r.weight||0;
+    let inten=1;
+    if(reps<=5)inten=1.3; else if(reps<=8)inten=1.15;
+    else if(reps<=12)inten=1; else inten=.85;
+    const load=.5+Math.min(w/100,.8);
+    const v=sets*reps*inten*load/10;
+    for(const k in e.parts)p[k]+=v*e.parts[k]/100;
+    for(const k in e.abilities)a[k]+=v*e.abilities[k]/100;
+  });
+  const nrm=o=>{const m=Math.max(...Object.values(o),1);
+    const r={};for(const k in o)r[k]=Math.round(o[k]/m*1000)/10;return r;};
+  return{parts:nrm(p),ables:nrm(a)};
+}
+
+/* ===== 日漫风雷达图 ===== */
+function drawRadar(cv,labels,vals,color){
+  const dpr=devicePixelRatio||1;
+  const W=cv.clientWidth||340, H=380;
+  cv.width=W*dpr; cv.height=H*dpr;
+  const c=cv.getContext("2d"); c.setTransform(dpr,0,0,dpr,0,0);
+  c.clearRect(0,0,W,H);
+  const cx=W/2, cy=H/2, R=Math.min(W,H)/2-52, N=labels.length;
+  const ang=i=>-Math.PI/2+i*2*Math.PI/N;
+
+  // 网点背景
+  c.fillStyle="#0d1117"; c.fillRect(0,0,W,H);
+  c.fillStyle="rgba(255,255,255,.04)";
+  for(let y=0;y<H;y+=8)for(let x=(y/8%2)*4;x<W;x+=8)c.fillRect(x,y,1.5,1.5);
+
+  // 速度线
+  c.save(); c.globalAlpha=.12; c.strokeStyle=color; c.lineWidth=1;
+  for(let i=0;i<36;i++){const t=i*2*Math.PI/36;
+    c.beginPath(); c.moveTo(cx+Math.cos(t)*R*.55,cy+Math.sin(t)*R*.55);
+    c.lineTo(cx+Math.cos(t)*R*1.35,cy+Math.sin(t)*R*1.35); c.stroke();}
+  c.restore();
+
+  // 同心网格
+  for(let g=1;g<=4;g++){
+    c.beginPath();
+    for(let i=0;i<=N;i++){const t=ang(i%N),r=R*g/4;
+      i?c.lineTo(cx+Math.cos(t)*r,cy+Math.sin(t)*r):c.moveTo(cx+Math.cos(t)*r,cy+Math.sin(t)*r);}
+    c.strokeStyle="rgba(139,148,158,.25)"; c.lineWidth=1; c.stroke();
+  }
+  // 轴线
+  for(let i=0;i<N;i++){const t=ang(i);
+    c.beginPath(); c.moveTo(cx,cy); c.lineTo(cx+Math.cos(t)*R,cy+Math.sin(t)*R);
+    c.strokeStyle="rgba(139,148,158,.2)"; c.stroke();}
+
+  // 数据多边形（发光）
+  c.save(); c.shadowColor=color; c.shadowBlur=18;
+  c.beginPath();
+  labels.forEach((_,i)=>{const t=ang(i),r=R*vals[i]/100;
+    i?c.lineTo(cx+Math.cos(t)*r,cy+Math.sin(t)*r):c.moveTo(cx+Math.cos(t)*r,cy+Math.sin(t)*r);});
+  c.closePath();
+  c.fillStyle=color+"55"; c.fill();
+  c.strokeStyle=color; c.lineWidth=2.5; c.stroke(); c.restore();
+
+  // 顶点光球
+  labels.forEach((_,i)=>{const t=ang(i),r=R*vals[i]/100;
+    const x=cx+Math.cos(t)*r, y=cy+Math.sin(t)*r;
+    c.save(); c.shadowColor=color; c.shadowBlur=12;
+    c.fillStyle="#fff"; c.beginPath(); c.arc(x,y,3.5,0,7); c.fill(); c.restore();});
+
+  // 标签
+  c.textAlign="center"; c.textBaseline="middle";
+  labels.forEach((lb,i)=>{const t=ang(i),r=R+30;
+    const x=cx+Math.cos(t)*r, y=cy+Math.sin(t)*r;
+    c.font="700 12px sans-serif"; c.fillStyle="#8b949e"; c.fillText(lb,x,y-9);
+    c.font="800 17px sans-serif"; c.fillStyle=color;
+    c.shadowColor=color; c.shadowBlur=8;
+    c.fillText(vals[i],x,y+11); c.shadowBlur=0;});
+
+  // BURST 装饰
+  c.save(); c.font="900 13px sans-serif"; c.fillStyle=color; c.globalAlpha=.5;
+  c.translate(20,20); c.rotate(-.2); c.fillText("BURST!",0,0); c.restore();
+}
+
+function render(){
+  const{parts,ables}=calc();
+  drawRadar($("cvPart"),Object.values(PN),Object.values(parts),DAYC[day]);
+  drawRadar($("cvAbl"),Object.values(AN),Object.values(ables),"#ffd700");
+  // 概况
+  $("sDate").textContent=today().slice(5);
+  $("sCount").textContent=recs.length;
+  $("sDays").textContent=new Set(recs.map(r=>r.date)).size;
+  $("sVol").textContent=recs.reduce((s,r)=>s+(+r.sets*+r.reps*+r.weight||0),0);
+  // 列表
+  $("list").innerHTML=recs.slice().sort((a,b)=>b.ts-a.ts).map(r=>`
+    <div class="rec"><div><b>${r.ex}</b><br>
+    <small>${r.date} · DAY${r.day} · ${r.sets}×${r.reps} · ${r.weight}kg${r.note?" · "+r.note:""}</small></div>
+    <button class="del" data-ts="${r.ts}">×</button></div>`).join("")||"<p style='color:#8b949e;font-size:13px;text-align:center'>暂无记录</p>";
+  document.querySelectorAll(".del").forEach(b=>b.onclick=()=>{
+    recs=recs.filter(r=>r.ts!=b.dataset.ts); save();});
+}
+function save(){localStorage.setItem("sfh_recs",JSON.stringify(recs));render();}
+
+/* ===== 添加 ===== */
+$("btnAdd").onclick=()=>{
+  const e=cur();
+  recs.push({ts:Date.now(),date:$("inDate").value||today(),day:e.day,ex:e.name,
+    sets:$("inSet").value,reps:$("inRep").value,weight:$("inW").value,
+    note:$("inNote").value.trim()});
+  $("inNote").value=""; save();
+};
+
+/* ===== 范围 ===== */
+document.querySelectorAll(".range button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".range button").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on"); range=b.dataset.r; render();});
+
+/* ===== 导出/清空 ===== */
+$("btnExp").onclick=()=>{
+  const blob=new Blob([JSON.stringify(recs)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download="三分化记录.json"; a.click();};
+$("btnClr").onclick=()=>{if(confirm("确定清空全部记录？")){recs=[];save();}};
+
+/* ===== 自适应重绘 ===== */
+addEventListener("resize",render);
+addEventListener("orientationchange",()=>setTimeout(render,300));
+
+fillEx(); render();
+
+/* ===== PWA ===== */
+if("serviceWorker" in navigator)
+  addEventListener("load",()=>navigator.serviceWorker.register("sw.js"));
+</script>
+</body>
+</html>
