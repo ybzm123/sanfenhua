@@ -1,14 +1,14 @@
 {
   "name": "三分化",
   "short_name": "三分化",
-  "start_url": "https://ybbm123.github.io/sanfenhua/index.html",
-  "scope": "https://ybbm123.github.io/sanfenhua/",
+  "start_url": "/sanfenhua/index.html",
+  "scope": "/sanfenhua/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0d1117",
   "theme_color": "#0d1117",
   "icons": [
-    {"src": "https://ybbm123.github.io/sanfenhua/icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"},
-    {"src": "https://ybbm123.github.io/sanfenhua/icons/icon-512.png", "sizes": "512x512", "type": "image/png"}
+    {"src":"icons/apple-touch-icon.png","sizes":"180x180","type":"image/png"},
+    {"src":"icons/icon-512.png","sizes":"512x512","type":"image/png"}
   ]
 }
